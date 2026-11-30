@@ -40,6 +40,43 @@ def test_load_config_requires_target_url(monkeypatch):
         load_config()
 
 
+def test_ping_with_retries_retries_failures_then_gives_up():
+    from keepalive.__main__ import ping_with_retries
+
+    failed = PingResult(url="https://twelvetwo.onrender.com/", status=None, ok=False)
+    sleeps = []
+    with patch("keepalive.__main__.ping", return_value=failed) as pinged:
+        result = ping_with_retries(
+            "https://twelvetwo.onrender.com/",
+            timeout_seconds=20,
+            retries=3,
+            delay_seconds=60,
+            sleep=sleeps.append,
+        )
+
+    assert result == failed
+    assert pinged.call_count == 4  # first try plus 3 retries
+    assert sleeps == [60, 60, 60]
+
+
+def test_ping_with_retries_stops_on_success():
+    from keepalive.__main__ import ping_with_retries
+
+    failed = PingResult(url="https://twelvetwo.onrender.com/", status=None, ok=False)
+    good = PingResult(url="https://twelvetwo.onrender.com/", status=200, ok=True)
+    sleeps = []
+    with patch("keepalive.__main__.ping", side_effect=[failed, good]) as pinged:
+        result = ping_with_retries(
+            "https://twelvetwo.onrender.com/",
+            timeout_seconds=20,
+            sleep=sleeps.append,
+        )
+
+    assert result == good
+    assert pinged.call_count == 2
+    assert sleeps == [60]
+
+
 def test_ping_returns_status_from_the_site():
     class FakeResponse:
         status = 200

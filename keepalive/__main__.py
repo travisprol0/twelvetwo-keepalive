@@ -5,6 +5,33 @@ from keepalive.pinger import load_config, ping
 
 log = logging.getLogger("keepalive")
 
+RETRIES = 3
+RETRY_DELAY_SECONDS = 60
+
+
+def ping_with_retries(
+    url: str,
+    timeout_seconds: int,
+    retries: int = RETRIES,
+    delay_seconds: int = RETRY_DELAY_SECONDS,
+    sleep=time.sleep,
+):
+    result = ping(url, timeout_seconds=timeout_seconds)
+    for attempt in range(1, retries + 1):
+        if result.ok:
+            break
+        log.warning(
+            "ping failed status=%s url=%s, retry %s/%s in %ss",
+            result.status,
+            result.url,
+            attempt,
+            retries,
+            delay_seconds,
+        )
+        sleep(delay_seconds)
+        result = ping(url, timeout_seconds=timeout_seconds)
+    return result
+
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -16,7 +43,7 @@ def main() -> None:
         config.timeout_seconds,
     )
     while True:
-        result = ping(config.url, timeout_seconds=config.timeout_seconds)
+        result = ping_with_retries(config.url, timeout_seconds=config.timeout_seconds)
         if result.ok:
             log.info("%s %s", result.status, result.url)
         else:
