@@ -1,4 +1,5 @@
 import logging
+import threading
 import time
 
 from keepalive.pinger import load_config, ping
@@ -33,22 +34,38 @@ def ping_with_retries(
     return result
 
 
+def keep_alive(url: str, interval_minutes: int, timeout_seconds: int) -> None:
+    while True:
+        result = ping_with_retries(url, timeout_seconds=timeout_seconds)
+        if result.ok:
+            log.info("%s %s", result.status, result.url)
+        else:
+            log.warning("ping failed status=%s url=%s", result.status, result.url)
+        time.sleep(interval_minutes * 60)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     config = load_config()
     log.info(
         "pinging %s every %s minutes (timeout %ss)",
-        config.url,
+        ", ".join(config.urls),
         config.interval_minutes,
         config.timeout_seconds,
     )
-    while True:
-        result = ping_with_retries(config.url, timeout_seconds=config.timeout_seconds)
-        if result.ok:
-            log.info("%s %s", result.status, result.url)
-        else:
-            log.warning("ping failed status=%s url=%s", result.status, result.url)
-        time.sleep(config.interval_minutes * 60)
+    # One thread per site, so a slow or failing site does not delay the others.
+    threads = [
+        threading.Thread(
+            target=keep_alive,
+            args=(url, config.interval_minutes, config.timeout_seconds),
+            daemon=True,
+        )
+        for url in config.urls
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
 
 
 if __name__ == "__main__":

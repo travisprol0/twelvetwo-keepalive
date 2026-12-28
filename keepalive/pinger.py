@@ -9,7 +9,7 @@ DEFAULT_TIMEOUT_SECONDS = 120
 
 @dataclass(frozen=True)
 class Config:
-    url: str
+    urls: tuple[str, ...]
     interval_minutes: int
     timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS
 
@@ -22,8 +22,9 @@ class PingResult:
 
 
 def load_config() -> Config:
-    url = os.environ.get("TARGET_URL", "").strip()
-    if not url:
+    raw_urls = os.environ.get("TARGET_URL", "").split(",")
+    urls = tuple(url.strip() for url in raw_urls if url.strip())
+    if not urls:
         raise ValueError("TARGET_URL is required")
 
     interval = _positive_int(
@@ -34,7 +35,7 @@ def load_config() -> Config:
         os.environ.get("TIMEOUT_SECONDS", str(DEFAULT_TIMEOUT_SECONDS)),
         "TIMEOUT_SECONDS",
     )
-    return Config(url=url, interval_minutes=interval, timeout_seconds=timeout)
+    return Config(urls=urls, interval_minutes=interval, timeout_seconds=timeout)
 
 
 def ping(url: str, timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS) -> PingResult:

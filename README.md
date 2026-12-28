@@ -1,4 +1,6 @@
-Pings the Twelve Two site on an interval so the free Render service stays awake.
+Pings Twelve Two sites on an interval so their free Render services stay awake.
+
+`TARGET_URL` takes one URL or a comma-separated list. Each site is pinged on its own loop.
 
 Render sleeps a free web service after about 15 minutes with no traffic. Keep `INTERVAL_MINUTES` under 14. The first request after sleep can take a minute or more, so `TIMEOUT_SECONDS` defaults to 120.
 

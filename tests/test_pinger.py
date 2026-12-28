@@ -12,8 +12,22 @@ def test_load_config_reads_url_and_interval(monkeypatch):
 
     config = load_config()
 
-    assert config.url == "https://twelvetwo.onrender.com/"
+    assert config.urls == ("https://twelvetwo.onrender.com/",)
     assert config.interval_minutes == 12
+
+
+def test_load_config_reads_a_comma_separated_list(monkeypatch):
+    monkeypatch.setenv(
+        "TARGET_URL",
+        "https://twelvetwo.onrender.com/, https://local-calls.onrender.com/,",
+    )
+
+    config = load_config()
+
+    assert config.urls == (
+        "https://twelvetwo.onrender.com/",
+        "https://local-calls.onrender.com/",
+    )
 
 
 def test_load_config_defaults_to_ten_minutes(monkeypatch):
